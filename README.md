@@ -1,6 +1,7 @@
+https://renti-safe-b2ih0chaa-dolpinechebet-svgs-projects.vercel.app/
 # RentiSafe
 
-RentiSafe helps renters find authorized, current homes and request independent rental checks before sending a deposit. The app uses Supabase for persistent data, staff authentication, and private inspection media. It does not include fictional rental inventory or a local file database. Rental listings must be added by an administrator and must be authorized and confirmed current.
+RentiSafe helps renters find authorised, current homes and request independent rental checks before sending a deposit. The app uses Supabase for persistent data, staff authentication, and private inspection media. It does not include fictional rental inventory or a local file database. Rental listings must be added by an administrator and must be authorised and confirmed current.
 
 ## Run locally
 
@@ -15,7 +16,7 @@ Requirements: Node.js 20.9 or later and a Supabase project.
    insert into public.admin_users (auth_user_id, name)
    values ('SUPABASE_AUTH_USER_UUID', 'Administrator');
 
-   insert into public.agents (auth_user_id, name, phone, town)
+   insert into public. agents (auth_user_id, name, phone, town)
    values ('SUPABASE_AUTH_USER_UUID', 'Agent name', '07XXXXXXXX', 'Nairobi');
    ```
 
