@@ -74,6 +74,10 @@ npm run lint
 npm run build
 ```
 
+## API
+
+The API contract is defined in [docs/API.md](./docs/API.md). Public impact numbers must be read from `GET /api/public/stats`; do not hardcode or invent them.
+
 ## Performance
 
 See [PERFORMANCE.md](./PERFORMANCE.md) for the performance measures and Lighthouse instructions.
