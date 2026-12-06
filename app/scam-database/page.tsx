@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { listPublishedFlags } from "@/lib/db";
+import { maskPhone } from "@/lib/services/maskService";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -11,12 +12,6 @@ export const metadata: Metadata = {
   openGraph: { title: "RentiSafe scam database", description: "Search published, masked rental warning entries.", url: "/scam-database" },
   twitter: { card: "summary", title: "RentiSafe scam database", description: "Search published rental warning entries." },
 };
-
-function mask(phone: string) {
-  const digits = phone.replace(/\D/g, "");
-  if (digits.length < 7) return "••• XXX •••";
-  return `${digits.slice(0, 4)} XXX ${digits.slice(-3)}`;
-}
 
 export default async function ScamDatabasePage({ searchParams }: { searchParams: Promise<{ phone?: string }> }) {
   const { phone = "" } = await searchParams;
@@ -34,7 +29,7 @@ export default async function ScamDatabasePage({ searchParams }: { searchParams:
       <strong>{query ? "No published flags found for that search." : "No public entries to show yet."}</strong>
       <p>No flags found is not proof of safety. Verify the house, the caretaker and all payment details independently.</p>
     </div> : <div className="stack" style={{ marginTop: 22 }}>{flags.map((flag) => <article className="card" key={flag.id}>
-      <h2 style={{ fontSize: "1.4rem" }}>{mask(flag.landlord_phone)}</h2><p>{flag.reason}</p>
+      <h2 style={{ fontSize: "1.4rem" }}>{maskPhone(flag.landlord_phone)}</h2><p>{flag.reason}</p>
       <small className="muted">Published warning · {new Date(flag.flagged_at).toLocaleDateString("en-KE")}</small><p><Link href={`/scam-database/${flag.id}`}>Challenge or read this entry →</Link></p>
     </article>)}</div>}
     <p className="hint" style={{ marginTop: 22 }}>Entries are not legal findings. <Link href="/scam-database-policy">Read the database policy</Link>.</p>

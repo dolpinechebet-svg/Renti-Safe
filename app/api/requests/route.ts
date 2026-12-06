@@ -1,19 +1,21 @@
 import { NextResponse } from "next/server";
 import { createRequest, isSupabaseConfigured, logNotification } from "@/lib/db";
 import { getClientIp, rateLimit } from "@/lib/rate-limit";
+import { errorResponse } from "@/lib/api-response";
+import { submitRequest } from "@/lib/services/requestService";
 import { requestSchema } from "@/lib/validation";
 
 export async function POST(request: Request) {
-  if (!isSupabaseConfigured()) return NextResponse.json({ error: "Supabase is not configured. Requests cannot be saved." }, { status: 503 });
+  if (!isSupabaseConfigured()) return errorResponse("SERVICE_UNAVAILABLE", "Supabase is not configured. Requests cannot be saved.", 503);
   const ip = getClientIp(request);
   const limit = rateLimit(`request:${ip}`, 4, 60 * 60_000);
-  if (!limit.allowed) return NextResponse.json({ error: "Too many requests. Please try again later." }, { status: 429 });
+  if (!limit.allowed) return errorResponse("RATE_LIMITED", "Too many requests. Please try again later.", 429);
 
   let body: unknown;
-  try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid request." }, { status: 400 }); }
+  try { body = await request.json(); } catch { return errorResponse("INVALID_JSON", "Invalid request.", 400); }
   const parsed = requestSchema.safeParse(body);
-  if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message || "Check the details and try again." }, { status: 400 });
-  if (parsed.data.website) return NextResponse.json({ error: "Request could not be accepted." }, { status: 400 });
+  if (!parsed.success) return errorResponse("VALIDATION_ERROR", parsed.error.issues[0]?.message || "Check the details and try again.", 400);
+  if (parsed.data.website) return errorResponse("VALIDATION_ERROR", "Request could not be accepted.", 400);
 
   if (process.env.TURNSTILE_SECRET_KEY) {
     const token = (body as Record<string, unknown>).turnstile_token;
@@ -28,20 +30,17 @@ export async function POST(request: Request) {
   }
 
   try {
-    const fee = parsed.data.package_type === "in_town" ? 500 : 800;
-    const created = await createRequest({
+    const result = await submitRequest({
       tenant_phone: parsed.data.tenant_phone,
       landlord_phone: parsed.data.landlord_phone,
       listing_link: parsed.data.listing_link || null,
       location_text: parsed.data.location_text || null,
       town: parsed.data.town,
       package_type: parsed.data.package_type,
-      fee_amount: fee,
-    }, true);
-    await logNotification(created.id, `Payment simulated: KES ${fee}. Request ${created.id} is now in the queue.`);
-    return NextResponse.json({ trackingToken: created.tracking_token, fee }, { status: 201 });
+    }, { createRequest, logNotification });
+    return NextResponse.json(result, { status: 201 });
   } catch (error) {
     console.error("Could not create verification request:", error);
-    return NextResponse.json({ error: "We couldn't save your request. Please try again." }, { status: 500 });
+    return errorResponse("INTERNAL_ERROR", "We couldn't save your request. Please try again.", 500);
   }
 }

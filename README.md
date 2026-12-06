@@ -71,6 +71,7 @@ Set `ANTHROPIC_API_KEY` to enable the restricted assistant. Without it, `/api/ch
 ```powershell
 npm run typecheck
 npm run lint
+npm test
 npm run build
 ```
 
