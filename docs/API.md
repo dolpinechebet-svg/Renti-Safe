@@ -6,9 +6,9 @@ Base URL: same-origin Next.js route handlers.
 
 - JSON request and response bodies use `application/json`.
 - Public reads do not return private tenant, agent, landlord, media, or dispute data.
-- Authenticated staff use the HTTP-only `renti_safe_session` cookie.
+- Authenticated staff use the HTTP-only `rentisafe_session` cookie.
 - Roles are `admin` and `agent`.
-- Validation failures and API failures use:
+- Validation and service errors use:
 
   ```json
   {
@@ -182,14 +182,35 @@ Photos are limited to 10 MB; videos are limited to 50 MB.
 }
 ```
 
-The backend calculates `GREEN` or `RED` and the risk score. Response:
+Only the agent assigned to the paid request can submit a report, and each request
+can have only one report. A `RED` report creates a `pending_review` scam flag;
+duplicate pending flags for the same phone are reused. Flags remain private until
+an administrator publishes them.
+
+Verdict and risk score use four equally weighted checks (25 points each):
+
+| Condition | Risk points |
+| --- | ---: |
+| House does not exist | 25 |
+| Caretaker ID does not match | 25 |
+| KPLC details do not match | 25 |
+| Duplicate listing found | 25 |
+
+Any one or more of these conditions produces `RED`; otherwise the verdict is
+`GREEN`. The score is the sum of those weights (0-100). Vacancy and water-account
+checks remain in the report but do not change this verdict or score.
+
+Response:
 
 ```json
 {
   "ok": true,
-  "verdict": "GREEN"
+  "verdict": "RED"
 }
 ```
+
+Errors use the documented `{ "error": { "code": "...", "message": "..." } }`
+shape. A repeated report returns `409` with code `CONFLICT`.
 
 ### `GET /api/media/[...key]`
 

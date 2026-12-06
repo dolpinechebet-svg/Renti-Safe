@@ -40,8 +40,8 @@ function requireDb() {
   return client;
 }
 
-function result<T>(data: T, error: { message: string } | null): T {
-  if (error) throw new Error(`Database operation failed: ${error.message}`);
+function result<T>(data: T, error: { message: string; code?: string } | null): T {
+  if (error) throw new Error(`Database operation failed${error.code ? ` (${error.code})` : ""}: ${error.message}`);
   return data;
 }
 
@@ -127,7 +127,7 @@ export async function getReport(requestId: string) {
 
 export async function saveReport(report: Omit<VerificationReport, "id" | "created_at">) {
   const client = requireDb();
-  const { data, error } = await client.from("verification_reports").upsert(report, { onConflict: "request_id" }).select("*").single();
+  const { data, error } = await client.from("verification_reports").insert(report).select("*").single();
   const saved = result(data as VerificationReport, error);
   await updateRequestStatus(report.request_id, "report_ready");
   return saved;
@@ -146,6 +146,29 @@ export async function listPublishedFlags() {
 
 export async function saveFlag(values: Pick<ScamFlag, "landlord_phone" | "reason" | "linked_request_id"> & { evidence_urls?: string[] }) {
   const { data, error } = await requireDb().from("scam_flags").insert(values).select("*").single();
+  return result(data as ScamFlag, error);
+}
+
+function phoneIdentity(phone: string) {
+  const digits = phone.replace(/\D/g, "");
+  return digits.slice(-9);
+}
+
+export async function findPendingFlagByPhone(phone: string) {
+  const client = getAdminDb();
+  if (!client) return null;
+  const { data, error } = await client.from("scam_flags").select("*").eq("status", "pending_review");
+  const flags = result((data ?? []) as ScamFlag[], error);
+  const identity = phoneIdentity(phone);
+  return flags.find((flag) => phoneIdentity(flag.landlord_phone) === identity) ?? null;
+}
+
+export async function savePendingFlag(
+  values: Pick<ScamFlag, "landlord_phone" | "reason" | "linked_request_id"> & { evidence_urls: string[] },
+) {
+  const { data, error } = await requireDb().from("scam_flags")
+    .insert({ ...values, status: "pending_review" }).select("*").single();
+  if (error?.code === "23505") return null;
   return result(data as ScamFlag, error);
 }
 

@@ -120,6 +120,9 @@ create table public.rental_inquiries (
 create index requests_town_status_idx on public.verification_requests(town, status);
 create index requests_tracking_idx on public.verification_requests(tracking_token);
 create index flags_status_phone_idx on public.scam_flags(status, landlord_phone);
+create unique index scam_flags_pending_phone_unique
+  on public.scam_flags (right(regexp_replace(landlord_phone, '\D', '', 'g'), 9))
+  where status = 'pending_review';
 create index rental_listings_search_idx on public.rental_listings(status, town, area, rent_amount);
 
 alter table public.agents enable row level security;
