@@ -34,7 +34,12 @@ export class ReportServiceError extends Error {
 }
 
 function isDuplicateReport(error: unknown): boolean {
-  return error instanceof Error && (error.message.includes("23505") || error.message.includes("verification_reports_request_id_key"));
+  if (typeof error !== "object" || error === null) return false;
+  if ("code" in error && error.code === "P2002") return true;
+  return error instanceof Error && (
+    error.message.includes("23505")
+    || error.message.includes("verification_reports_request_id_key")
+  );
 }
 
 export async function submitReport(

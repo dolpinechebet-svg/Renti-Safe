@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
-import { isSupabaseConfigured, listPublishedFlags, logChat } from "@/lib/db";
+import { isDatabaseConfigured, listPublishedFlags, logChat } from "@/lib/db";
 import { getClientIp, rateLimit } from "@/lib/rate-limit";
 import { maskPhone } from "@/lib/services/maskService";
 
 const systemPrompt = `You are RentiSafe's rental housing and verification helper in Kenya. Answer questions about available homes, viewing requests, how RentiSafe verification works, KES 500 in town and KES 800 video call prices, towns, timelines, and general rental scam prevention. Never declare a specific landlord or phone number a scammer. For a number lookup, only report what published RentiSafe records return; no flags found is not proof of safety. Do not give legal advice. For anything outside scope, recommend the WhatsApp hand off. Do not claim to have searched a number unless an explicit lookup tool has been used.`;
 
 export async function POST(request: Request) {
-  if (!isSupabaseConfigured()) return NextResponse.json({ error: "Supabase is not configured. Chat is unavailable." }, { status: 503 });
+  if (!isDatabaseConfigured()) return NextResponse.json({ error: "PostgreSQL is not configured. Chat is unavailable." }, { status: 503 });
   const ip = getClientIp(request);
   if (!rateLimit(`chat:${ip}`, 12, 10 * 60_000).allowed) return NextResponse.json({ error: "Please wait a little before sending more questions." }, { status: 429 });
   const body = await request.json().catch(() => null) as { message?: unknown; sessionId?: unknown } | null;

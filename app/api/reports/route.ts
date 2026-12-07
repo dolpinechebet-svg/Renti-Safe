@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
-import { findPendingFlagByPhone, getRequestById, getReport, getAdminDb, isSupabaseConfigured, logNotification, savePendingFlag, saveReport } from "@/lib/db";
+import { findPendingFlagByPhone, getRequestById, getReport, isDatabaseConfigured, logNotification, savePendingFlag, saveReport } from "@/lib/db";
 import { errorResponse, reportErrorResponse } from "@/lib/api-response";
 import { submitReport } from "@/lib/services/reportService";
 import { reportSchema } from "@/lib/validation";
+import { getSupabaseAdmin } from "@/lib/supabase";
 
 export async function POST(request: Request) {
-  if (!isSupabaseConfigured()) return errorResponse("SERVICE_UNAVAILABLE", "Supabase is not configured. Reports cannot be submitted.", 503);
+  if (!isDatabaseConfigured()) return errorResponse("SERVICE_UNAVAILABLE", "PostgreSQL is not configured. Reports cannot be submitted.", 503);
   const session = await getSession();
   const body = await request.json().catch(() => null);
   const parsed = reportSchema.safeParse(body);
@@ -15,7 +16,7 @@ export async function POST(request: Request) {
     return errorResponse("FORBIDDEN", "This job is outside your assigned town.", 403);
   }
 
-  const mediaClient = getAdminDb();
+  const mediaClient = getSupabaseAdmin();
   if (!mediaClient) return errorResponse("SERVICE_UNAVAILABLE", "Supabase media storage is not configured.", 503);
   try {
     const report = await submitReport(parsed.data, session.userId, {

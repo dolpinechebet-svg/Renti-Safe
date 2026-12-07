@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createRequest, isSupabaseConfigured, logNotification } from "@/lib/db";
+import { createRequest, isDatabaseConfigured, logNotification } from "@/lib/db";
 import { getClientIp, rateLimit } from "@/lib/rate-limit";
 
 export async function GET(request: Request) {
@@ -12,7 +12,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  if (!isSupabaseConfigured()) return NextResponse.json({ error: "Supabase is not configured. Intake cannot be saved." }, { status: 503 });
+  if (!isDatabaseConfigured()) return NextResponse.json({ error: "PostgreSQL is not configured. Intake cannot be saved." }, { status: 503 });
   if (!rateLimit(`whatsapp:${getClientIp(request)}`, 40, 60_000).allowed) return NextResponse.json({ error: "Rate limit exceeded." }, { status: 429 });
   const payload = await request.json().catch(() => null) as {
     entry?: { changes?: { value?: { messages?: { from?: string; text?: { body?: string } }[] } }[] }[];

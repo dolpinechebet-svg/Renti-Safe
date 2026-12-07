@@ -2,7 +2,8 @@ import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { createClient } from "@supabase/supabase-js";
-import { getAgent, isSupabaseConfigured } from "@/lib/db";
+import { getAgent, isDatabaseConfigured, prisma } from "@/lib/db";
+import { isSupabaseConfigured } from "@/lib/supabase";
 
 export interface Session {
   role: "agent" | "admin";
@@ -44,16 +45,13 @@ export async function getSession(): Promise<Session | null> {
 }
 
 export async function authenticate(phoneOrEmail: string, password: string): Promise<Session | null> {
-  if (!isSupabaseConfigured() || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) return null;
+  if (!isSupabaseConfigured() || !isDatabaseConfigured() || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) return null;
   const client = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
   const { data, error } = await client.auth.signInWithPassword({ email: phoneOrEmail, password });
   if (error || !data.user) return null;
-  const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
-  const { data: adminUser, error: adminError } = await admin.from("admin_users").select("auth_user_id").eq("auth_user_id", data.user.id).maybeSingle();
-  if (adminError) throw new Error(`Could not verify admin role: ${adminError.message}`);
+  const adminUser = await prisma.adminUser.findUnique({ where: { auth_user_id: data.user.id } });
   if (adminUser) return { role: "admin", userId: data.user.id };
-  const { data: agentRow, error: agentError } = await admin.from("agents").select("id,town,active").eq("auth_user_id", data.user.id).maybeSingle();
-  if (agentError) throw new Error(`Could not verify agent role: ${agentError.message}`);
+  const agentRow = await prisma.agent.findUnique({ where: { auth_user_id: data.user.id } });
   if (agentRow?.active) return { role: "agent", userId: agentRow.id, town: agentRow.town };
   return null;
 }

@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-import { isSupabaseConfigured, submitDispute } from "@/lib/db";
+import { isDatabaseConfigured, submitDispute } from "@/lib/db";
 import { getClientIp, rateLimit } from "@/lib/rate-limit";
 import { disputeSchema } from "@/lib/validation";
 
 export async function POST(request: Request) {
-  if (!isSupabaseConfigured()) return NextResponse.json({ error: "Supabase is not configured. Disputes cannot be submitted." }, { status: 503 });
+  if (!isDatabaseConfigured()) return NextResponse.json({ error: "PostgreSQL is not configured. Disputes cannot be submitted." }, { status: 503 });
   const ip = getClientIp(request);
   if (!rateLimit(`scam-flag:${ip}`, 5, 60 * 60_000).allowed) return NextResponse.json({ error: "Please try again later." }, { status: 429 });
   const body = await request.json().catch(() => null) as Record<string, unknown> | null;

@@ -23,7 +23,7 @@ export interface VerificationRequest {
   payment_status: "unpaid" | "paid" | "refunded";
   status: RequestStatus;
   assigned_agent_id: string | null;
-  created_at: string;
+  created_at: string | Date;
 }
 
 export interface VerificationReport {
@@ -40,7 +40,7 @@ export interface VerificationReport {
   photo_urls: string[];
   verdict: "GREEN" | "RED";
   risk_score: number;
-  created_at: string;
+  created_at: string | Date;
 }
 
 export interface ScamFlag {
@@ -50,7 +50,7 @@ export interface ScamFlag {
   linked_request_id: string | null;
   evidence_urls: string[];
   status: FlagStatus;
-  flagged_at: string;
+  flagged_at: string | Date;
 }
 
 export interface Notification {
@@ -58,7 +58,7 @@ export interface Notification {
   request_id: string | null;
   channel: "whatsapp" | "system";
   message: string;
-  created_at: string;
+  created_at: string | Date;
 }
 
 export interface ScamDispute {
@@ -69,7 +69,7 @@ export interface ScamDispute {
   message: string;
   evidence_url: string | null;
   status: string;
-  created_at: string;
+  created_at: string | Date;
 }
 
 export interface RentalListing {
@@ -87,7 +87,7 @@ export interface RentalListing {
   amenities: string[];
   contact_phone: string;
   status: "available" | "let";
-  created_at: string;
+  created_at: string | Date;
 }
 
 export interface RentalInquiry {
