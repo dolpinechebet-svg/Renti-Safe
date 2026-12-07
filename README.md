@@ -5,12 +5,19 @@ RentiSafe helps renters find authorised, current homes and request independent r
 
 ## Run locally
 
-Requirements: Node.js 20.9 or later and a Supabase project.
+Requirements: Node.js 20.9 or later and a Supabase project with its PostgreSQL connection details.
 
-1. Copy `.env.example` to `.env.local` and set the Supabase project URL, anon key, service-role key, and a long random `SESSION_SECRET`.
-2. In the Supabase SQL editor, run `supabase/schema.sql`.
+1. Copy `.env.example` to `.env.local`. Set the Supabase project URL, anon key, service-role key, pooled `DATABASE_URL`, direct `DIRECT_URL`, and a long random `SESSION_SECRET`. Obtain the PostgreSQL URLs from the Supabase project's **Connect** panel. Use the pooled URL for runtime queries and the direct URL for Prisma introspection and schema operations. Keep both database URLs and the service-role key server-only.
+2. Introspect the existing database and generate the Prisma Client:
+
+   ```powershell
+   npx prisma db pull
+   npx prisma generate
+   ```
+
+   `prisma db pull` reads the existing schema; it does not create, drop, or reset tables or data. Do not run `prisma db push`, `prisma migrate reset`, or `supabase/schema.sql` against the existing database. Keep the existing Supabase RLS policies; Prisma connects server-side, so API authorization checks remain required.
 3. Create staff accounts using **Supabase Dashboard → Authentication → Users**. Copy each user's UUID.
-4. Link staff accounts to their roles in the SQL editor:
+4. Link staff accounts to their roles in the existing database using the Supabase SQL editor:
 
    ```sql
    insert into public.admin_users (auth_user_id, name)
@@ -33,18 +40,18 @@ Requirements: Node.js 20.9 or later and a Supabase project.
 
 ## Supabase and deployment
 
-Set the values in `.env.example` in local development and Vercel. Keep `SUPABASE_SERVICE_ROLE_KEY` and `SESSION_SECRET` server-only. The SQL schema enables RLS, creates the private `verification-media` storage bucket and installs storage policies. Public rental pages display only listings with `status = 'available'`; admin access requires a Supabase Auth user linked in `admin_users`. Server-side database access uses the service-role key, which bypasses RLS, so the key must never be exposed to the browser and route authorization remains essential.
+Set the values in `.env.example` in local development and Vercel. Keep `DATABASE_URL`, `DIRECT_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `SESSION_SECRET` server-only. Prisma handles PostgreSQL data access; Supabase Auth handles staff authentication and Supabase Storage handles private inspection media. Public rental pages display only listings with `status = 'available'`; admin access requires a Supabase Auth user linked in `admin_users`. Prisma connects server-side with database credentials that can bypass RLS, so route authorization remains essential. Do not remove or weaken the existing RLS policies.
 
 ### Publish a public app link with Vercel
 
 The local development URL (`localhost` or `127.0.0.1`) is only reachable on the computer running the app. To get a link that works on other devices:
 
 1. [Import Renti-Safe into Vercel](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fdolpinechebet-svg%2FRenti-Safe) and sign in with GitHub.
-2. In the Vercel project settings, add the variables listed in `.env.example`. Supabase variables are required for sign-in, saved listings, requests, and inspection uploads. Create the Supabase project and run `supabase/schema.sql` first. Do not add secrets to GitHub.
+2. In the Vercel project settings, add the variables listed in `.env.example`, including the pooled and direct PostgreSQL URLs. Supabase variables are required for sign-in and inspection uploads. Do not add secrets to GitHub.
 3. Set `NEXT_PUBLIC_SITE_URL` to the Vercel URL assigned to the project, then deploy. Open that `https://*.vercel.app` URL on other devices.
 4. To use `rentisafe.co.ke`, add it under **Vercel → Project → Settings → Domains** and configure the DNS records Vercel provides at the domain registrar. Set `NEXT_PUBLIC_SITE_URL=https://rentisafe.co.ke` and redeploy after the domain is connected.
 
-Without Supabase credentials, the public site can deploy, but database-backed features will not be functional. The domain `rentisafe.co.ke` must also be registered and pointed to Vercel before that address will work.
+Without Supabase and PostgreSQL credentials, the public site can deploy, but database-backed features will not be functional. The domain `rentisafe.co.ke` must also be registered and pointed to Vercel before that address will work.
 
 The tenant request flow still has a **Simulate Payment** control from the prototype. It marks the request paid without collecting money. Do not accept real customer payments until a payment provider such as Safaricom Daraja is integrated, payment callbacks are verified server-side, and this simulated path is disabled in production. Outbound WhatsApp is also a database notification log, not a real message.
 

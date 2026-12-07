@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { getRequestByTracking, getReport, getAdminDb } from "@/lib/db";
+import { getRequestByTracking, getReport } from "@/lib/db";
+import { getSupabaseAdmin } from "@/lib/supabase";
 
 export const runtime = "nodejs";
 
@@ -13,7 +14,7 @@ export async function GET(request: Request, context: { params: Promise<{ key: st
   const report = await getReport(requestRecord.id);
   if (!report || ![report.video_url, ...report.photo_urls].includes(key)) return new NextResponse("Not found", { status: 404 });
 
-  const client = getAdminDb();
+  const client = getSupabaseAdmin();
   if (!client) return new NextResponse("Media storage is not configured.", { status: 503 });
   const { data, error } = await client.storage.from("verification-media").createSignedUrl(key, 60);
   if (error || !data?.signedUrl) return new NextResponse("Media unavailable", { status: 404 });

@@ -1,0 +1,180 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum RequestStatus {
+  pending
+  assigned
+  in_progress
+  report_ready
+  cancelled
+
+  @@map("request_status")
+}
+
+enum PackageKind {
+  in_town
+  video_call
+
+  @@map("package_kind")
+}
+
+enum FlagStatus {
+  pending_review
+  published
+  disputed
+  removed
+
+  @@map("flag_status")
+}
+
+model Agent {
+  id                 String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  auth_user_id       String?               @unique @db.Uuid
+  name               String
+  phone              String
+  town               String
+  active             Boolean               @default(true)
+  created_at         DateTime              @default(now()) @db.Timestamptz(6)
+  assigned_requests  VerificationRequest[]
+
+  @@map("agents")
+}
+
+model AdminUser {
+  auth_user_id String @id @db.Uuid
+  name         String @default("RentiSafe Admin")
+
+  @@map("admin_users")
+}
+
+model VerificationRequest {
+  id                 String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tenant_phone       String
+  landlord_phone     String
+  listing_link       String?
+  location_text      String?
+  town               String
+  package_type       PackageKind
+  fee_amount         Int
+  payment_status     String                @default("unpaid")
+  status             RequestStatus         @default(pending)
+  assigned_agent_id  String?               @db.Uuid
+  tracking_token     String                @unique @default(dbgenerated("encode(gen_random_bytes(24), 'hex')"))
+  created_at         DateTime              @default(now()) @db.Timestamptz(6)
+  assigned_agent     Agent?                @relation(fields: [assigned_agent_id], references: [id], onDelete: SetNull)
+  report             VerificationReport?
+  scam_flags         ScamFlag[]
+  notifications      Notification[]
+
+  @@map("verification_requests")
+}
+
+model VerificationReport {
+  id                   String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  request_id           String              @unique @db.Uuid
+  house_exists         Boolean
+  is_vacant            Boolean
+  caretaker_id_match   Boolean
+  kplc_match           Boolean
+  water_bill_match     Boolean
+  duplicate_listing    Boolean
+  notes                String              @default("")
+  video_url            String?
+  photo_urls           String[]            @default([])
+  verdict              String
+  risk_score           Int
+  created_at           DateTime            @default(now()) @db.Timestamptz(6)
+  request              VerificationRequest @relation(fields: [request_id], references: [id], onDelete: Cascade)
+
+  @@map("verification_reports")
+}
+
+model ScamFlag {
+  id                 String                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  landlord_phone     String
+  reason             String
+  linked_request_id  String?               @db.Uuid
+  evidence_urls      String[]              @default([])
+  status             FlagStatus            @default(pending_review)
+  flagged_at         DateTime              @default(now()) @db.Timestamptz(6)
+  linked_request     VerificationRequest?  @relation(fields: [linked_request_id], references: [id], onDelete: SetNull)
+  disputes           ScamDispute[]
+
+  @@index([status, landlord_phone], map: "flags_status_phone_idx")
+  @@map("scam_flags")
+}
+
+model ScamDispute {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  flag_id         String    @db.Uuid
+  submitter_name  String
+  submitter_phone String
+  message         String
+  evidence_url    String?
+  status          String    @default("pending_review")
+  created_at      DateTime  @default(now()) @db.Timestamptz(6)
+  flag            ScamFlag  @relation(fields: [flag_id], references: [id], onDelete: Cascade)
+
+  @@map("scam_disputes")
+}
+
+model Notification {
+  id          String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  request_id  String?              @db.Uuid
+  channel     String
+  message     String
+  created_at  DateTime             @default(now()) @db.Timestamptz(6)
+  request     VerificationRequest? @relation(fields: [request_id], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}
+
+model ChatLog {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  session_id String
+  role       String
+  message    String
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  @@map("chat_logs")
+}
+
+model RentalListing {
+  id             String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug           String           @unique
+  title          String
+  description    String
+  town           String
+  area           String
+  campus         String?
+  property_type  String
+  bedrooms       Int
+  rent_amount    Int
+  deposit_amount Int
+  amenities      String[]         @default([])
+  contact_phone  String
+  status         String           @default("available")
+  created_at     DateTime         @default(now()) @db.Timestamptz(6)
+  inquiries      RentalInquiry[]
+
+  @@map("rental_listings")
+}
+
+model RentalInquiry {
+  id         String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  listing_id String        @db.Uuid
+  name       String
+  phone      String
+  message    String
+  created_at DateTime      @default(now()) @db.Timestamptz(6)
+  listing    RentalListing @relation(fields: [listing_id], references: [id], onDelete: Restrict)
+
+  @@map("rental_inquiries")
+}

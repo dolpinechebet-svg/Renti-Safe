@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { authenticate, cookieName, makeSessionCookie } from "@/lib/auth";
-import { isSupabaseConfigured } from "@/lib/db";
+import { isDatabaseConfigured } from "@/lib/db";
+import { isSupabaseConfigured } from "@/lib/supabase";
 import { loginSchema } from "@/lib/validation";
 
 export async function POST(request: Request) {
-  if (!isSupabaseConfigured()) return NextResponse.json({ error: "Supabase is not configured. Staff sign-in is unavailable." }, { status: 503 });
+  if (!isSupabaseConfigured() || !isDatabaseConfigured()) return NextResponse.json({ error: "Authentication or PostgreSQL is not configured. Staff sign-in is unavailable." }, { status: 503 });
   const body = await request.json().catch(() => null);
   const parsed = loginSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Enter your sign-in details." }, { status: 400 });

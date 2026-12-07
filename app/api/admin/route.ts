@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
-import { addAgent, assignRequest, getAgent, getRequestById, isSupabaseConfigured, saveRentalListing, setRentalListingStatus, updateAgent, updateFlag } from "@/lib/db";
+import { addAgent, assignRequest, getAgent, getRequestById, isDatabaseConfigured, saveRentalListing, setRentalListingStatus, updateAgent, updateFlag } from "@/lib/db";
 import { agentSchema, flagSchema, rentalListingSchema } from "@/lib/validation";
 
 export async function POST(request: Request) {
-  if (!isSupabaseConfigured()) return NextResponse.json({ error: "Supabase is not configured. Admin changes cannot be saved." }, { status: 503 });
+  if (!isDatabaseConfigured()) return NextResponse.json({ error: "PostgreSQL is not configured. Admin changes cannot be saved." }, { status: 503 });
   const session = await getSession();
   if (session?.role !== "admin") return NextResponse.json({ error: "Admin sign-in required." }, { status: 401 });
   const body = await request.json().catch(() => null) as Record<string, unknown> | null;

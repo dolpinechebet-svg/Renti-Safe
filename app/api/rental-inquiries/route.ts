@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-import { createRentalInquiry, isSupabaseConfigured, listAllRentalListings, logNotification } from "@/lib/db";
+import { createRentalInquiry, isDatabaseConfigured, listAllRentalListings, logNotification } from "@/lib/db";
 import { getClientIp, rateLimit } from "@/lib/rate-limit";
 import { rentalInquirySchema } from "@/lib/validation";
 
 export async function POST(request: Request) {
-  if (!isSupabaseConfigured()) return NextResponse.json({ error: "Supabase is not configured. Viewing requests cannot be saved." }, { status: 503 });
+  if (!isDatabaseConfigured()) return NextResponse.json({ error: "PostgreSQL is not configured. Viewing requests cannot be saved." }, { status: 503 });
   const ip = getClientIp(request);
   if (!rateLimit(`rental-inquiry:${ip}`, 5, 60 * 60_000).allowed) return NextResponse.json({ error: "Too many viewing requests. Please try again later." }, { status: 429 });
   const body = await request.json().catch(() => null);

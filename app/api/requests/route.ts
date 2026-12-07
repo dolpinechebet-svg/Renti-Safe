@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { createRequest, isSupabaseConfigured, logNotification } from "@/lib/db";
+import { createRequest, isDatabaseConfigured, logNotification } from "@/lib/db";
 import { getClientIp, rateLimit } from "@/lib/rate-limit";
 import { errorResponse } from "@/lib/api-response";
 import { submitRequest } from "@/lib/services/requestService";
 import { requestSchema } from "@/lib/validation";
 
 export async function POST(request: Request) {
-  if (!isSupabaseConfigured()) return errorResponse("SERVICE_UNAVAILABLE", "Supabase is not configured. Requests cannot be saved.", 503);
+  if (!isDatabaseConfigured()) return errorResponse("SERVICE_UNAVAILABLE", "PostgreSQL is not configured. Requests cannot be saved.", 503);
   const ip = getClientIp(request);
   const limit = rateLimit(`request:${ip}`, 4, 60 * 60_000);
   if (!limit.allowed) return errorResponse("RATE_LIMITED", "Too many requests. Please try again later.", 429);
