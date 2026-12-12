@@ -1,91 +1,203 @@
-https://renti-safe-b2ih0chaa-dolpinechebet-svgs-projects.vercel.app/
 # RentiSafe
 
-RentiSafe helps renters find authorised, current homes and request independent rental checks before sending a deposit. The app uses Supabase for persistent data, staff authentication, and private inspection media. It does not include fictional rental inventory or a local file database. Rental listings must be added by an administrator and must be authorised and confirmed current.
+RentiSafe helps people in Kenya browse current rental listings and check a property before paying a deposit.
 
-## Run locally
+**Live app:** [https://renti-safe.vercel.app](https://renti-safe.vercel.app)
 
-Requirements: Node.js 20.9 or later and a Supabase project with its PostgreSQL connection details.
+## SDG alignment
 
-1. Copy `.env.example` to `.env.local`. Set the Supabase project URL, anon key, service-role key, pooled `DATABASE_URL`, direct `DIRECT_URL`, and a long random `SESSION_SECRET`. Obtain the PostgreSQL URLs from the Supabase project's **Connect** panel. Use the pooled URL for runtime queries and the direct URL for Prisma introspection and schema operations. Keep both database URLs and the service-role key server-only.
-2. Introspect the existing database and generate the Prisma Client:
+- **SDG 11 — Sustainable Cities and Communities:** supports access to housing information and encourages renters to verify a property before committing money.
+- **SDG 16 — Peace, Justice and Strong Institutions:** provides a moderated, evidence-based rental warning database with a public dispute path. Entries are reports, not legal findings.
+
+## Features
+
+- Browse available rental listings and request a viewing.
+- Request a property verification and follow its status through a private tracking link.
+- Agent inspection reports with photos/video, checks and a GREEN/RED result.
+- Public search of administrator-published scam flags, with phone numbers masked.
+- Public dispute submission for published flags.
+- Admin tools for agent management, request assignment, flag review and rental listings.
+- Optional chat assistant, WhatsApp-shaped intake webhook and rental safety articles.
+
+Listings and operational records come from the configured database. The app does not bundle demo listing inventory.
+
+## Tech stack
+
+- Next.js 16 App Router, React 19 and TypeScript
+- Tailwind CSS
+- PostgreSQL with Prisma Client; Supabase provides the PostgreSQL project
+- Supabase Auth for staff sign-in and Supabase Storage for private inspection media
+- Node.js built-in test runner with `tsx`; GitHub Actions CI
+- Vercel deployment
+
+## Architecture
+
+```mermaid
+flowchart LR
+  Browser[Browser and React UI] --> App[Next.js App Router]
+  App --> Pages[Server-rendered pages]
+  App --> Routes[API route handlers]
+  Routes --> Services[lib/services]
+  Services --> Prisma[Prisma Client]
+  Prisma --> Postgres[(Supabase PostgreSQL)]
+  Routes --> Auth[Supabase Auth]
+  Routes --> Storage[Supabase Storage]
+  Routes -. optional .-> Anthropic[Anthropic chat API]
+  WhatsApp[WhatsApp webhook sender] --> Routes
+  App --> Vercel[Vercel hosting]
+```
+
+Prisma handles application data in PostgreSQL. Supabase Auth validates staff
+credentials; staff roles are resolved from `admin_users` and `agents`.
+Supabase Storage holds private inspection media and provides signed upload and
+download URLs.
+
+## Local setup
+
+Requirements: Node.js 20.9 or later, npm, and a Supabase project.
+
+1. Copy `.env.example` to `.env` and set the variables described below. Keep
+   credentials out of source control. `.env` is ignored by Git and is read by
+   both Next.js and the Prisma CLI.
+2. In a **new, empty Supabase project**, open the SQL Editor and run
+   [`supabase/schema.sql`](./supabase/schema.sql). This SQL creates the
+   application tables, RLS policies, helper functions, published-flags view and
+   private Storage bucket. It is not a Prisma migration and should not be run
+   repeatedly against a database where these objects already exist.
+3. Install packages and generate Prisma Client:
 
    ```powershell
+   npm install
    npx prisma db pull
    npx prisma generate
    ```
 
-   `prisma db pull` reads the existing schema; it does not create, drop, or reset tables or data. Do not run `prisma db push`, `prisma migrate reset`, or `supabase/schema.sql` against the existing database. Keep the existing Supabase RLS policies; Prisma connects server-side, so API authorization checks remain required.
-3. Create staff accounts using **Supabase Dashboard → Authentication → Users**. Copy each user's UUID.
-4. Link staff accounts to their roles in the existing database using the Supabase SQL editor:
-
-   ```sql
-   insert into public.admin_users (auth_user_id, name)
-   values ('SUPABASE_AUTH_USER_UUID', 'Administrator');
-
-   insert into public. agents (auth_user_id, name, phone, town)
-   values ('SUPABASE_AUTH_USER_UUID', 'Agent name', '07XXXXXXXX', 'Nairobi');
-   ```
-
-   Create one role row per account. Agent town controls the job queue they can access.
-   Staff sign in at `/login` with the Auth account email and password. An agent profile created in the admin dashboard must also be linked to that agent's Auth UUID before the agent can sign in.
-5. Install dependencies and start the app:
+   `npm install` also runs `prisma generate` through the package's `postinstall`
+   script. `prisma db pull` introspects the database; it does not create tables
+   or alter application data. This repository does not currently have Prisma
+   migration files. For an empty database, apply the SQL in step 2 first; do
+   not use `prisma migrate reset` or `prisma db push` as a substitute.
+4. Create the staff Auth accounts and link each account to exactly one role as
+   described under [Demo staff accounts](#demo-staff-accounts).
+5. Start the development server:
 
    ```powershell
-   npm install
    npm run dev
    ```
 
-6. Open http://localhost:3000. The app will show empty listings and job queues until real records are added. Add only homes you are authorized to market through **Admin dashboard → Housing listings**.
+6. Visit [http://localhost:3000](http://localhost:3000). Add only authorized,
+   current rental listings from the admin dashboard.
 
-## Supabase and deployment
+### Environment variables
 
-Set the values in `.env.example` in local development and Vercel. Keep `DATABASE_URL`, `DIRECT_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `SESSION_SECRET` server-only. Prisma handles PostgreSQL data access; Supabase Auth handles staff authentication and Supabase Storage handles private inspection media. Public rental pages display only listings with `status = 'available'`; admin access requires a Supabase Auth user linked in `admin_users`. Prisma connects server-side with database credentials that can bypass RLS, so route authorization remains essential. Do not remove or weaken the existing RLS policies.
+Set these in local `.env` and Vercel Production as applicable. Never expose
+server credentials in client code or commit them.
 
-### Publish a public app link with Vercel
+| Variable | Required | Use |
+| --- | --- | --- |
+| `DATABASE_URL` | Yes | Pooled PostgreSQL URL used by Prisma at runtime. |
+| `DIRECT_URL` | Yes for Prisma CLI operations | Direct PostgreSQL URL used for introspection/schema operations. |
+| `NEXT_PUBLIC_SUPABASE_URL` | Yes | Supabase project URL. |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Yes | Supabase Auth and browser-side signed uploads. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Yes | Server-only Supabase Storage operations. |
+| `SESSION_SECRET` | Yes | Signs the HTTP-only staff session cookie. |
+| `NEXT_PUBLIC_SITE_URL` | Recommended | Canonical app URL; code has a fallback. |
+| `NEXT_PUBLIC_WHATSAPP_NUMBER` | Optional | Contact number used by WhatsApp links; code has a fallback. |
+| `ANTHROPIC_API_KEY` | Optional | Enables responses from the external chat service. |
+| `ANTHROPIC_MODEL` | Optional | Chat model name; code has a fallback. |
+| `WHATSAPP_VERIFY_TOKEN` | Optional | Validates the WhatsApp GET webhook challenge. |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | Optional | Displays the Turnstile browser widget. |
+| `TURNSTILE_SECRET_KEY` | Optional | Enables server-side Turnstile token verification. |
 
-The local development URL (`localhost` or `127.0.0.1`) is only reachable on the computer running the app. To get a link that works on other devices:
+`NODE_ENV` is set by Next.js/Vercel and does not need to be added manually.
+Variables prefixed `NEXT_PUBLIC_` are intended for browser-visible configuration;
+do not put secrets in them.
 
-1. [Import Renti-Safe into Vercel](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fdolpinechebet-svg%2FRenti-Safe) and sign in with GitHub.
-2. In the Vercel project settings, add the variables listed in `.env.example`, including the pooled and direct PostgreSQL URLs. Supabase variables are required for sign-in and inspection uploads. Do not add secrets to GitHub.
-3. Set `NEXT_PUBLIC_SITE_URL` to the Vercel URL assigned to the project, then deploy. Open that `https://*.vercel.app` URL on other devices.
-4. To use `rentisafe.co.ke`, add it under **Vercel → Project → Settings → Domains** and configure the DNS records Vercel provides at the domain registrar. Set `NEXT_PUBLIC_SITE_URL=https://rentisafe.co.ke` and redeploy after the domain is connected.
+## Demo staff accounts
 
-Without Supabase and PostgreSQL credentials, the public site can deploy, but database-backed features will not be functional. The domain `rentisafe.co.ke` must also be registered and pointed to Vercel before that address will work.
+Create separate staff users in **Supabase Dashboard → Authentication → Users**.
+Choose test-only email addresses and passwords yourself; do not put real
+passwords in this repository or documentation. Copy each Auth user's UUID and
+insert a matching role row in the Supabase SQL Editor:
 
-The tenant request flow still has a **Simulate Payment** control from the prototype. It marks the request paid without collecting money. Do not accept real customer payments until a payment provider such as Safaricom Daraja is integrated, payment callbacks are verified server-side, and this simulated path is disabled in production. Outbound WhatsApp is also a database notification log, not a real message.
+```sql
+-- Admin
+insert into public.admin_users (auth_user_id, name)
+values ('ADMIN_AUTH_USER_UUID', 'Demo Administrator');
 
-## WhatsApp intake prototype
+-- Agent: use a different Supabase Auth user's UUID
+insert into public.agents (auth_user_id, name, phone, town, active)
+values ('AGENT_AUTH_USER_UUID', 'Demo Agent', '0700000000', 'Nairobi', true);
+```
 
-`GET /api/whatsapp/webhook` implements Meta's `hub.mode`, `hub.verify_token`, and `hub.challenge` verification. `POST /api/whatsapp/webhook` accepts Cloud API-shaped text messages and creates an unpaid draft request from a listing link or location and landlord number.
+Sign in at `/login` with the email/password set for the corresponding Supabase
+Auth user. The Auth UUID must match the role row. The agent record's town is
+used to select the agent's job queue. Demo accounts require a database and
+Supabase project configured for the running app.
 
-To go live, configure a Meta Business portfolio, WhatsApp Business app and number, webhook URL and verify token, message subscription, access token and phone-number ID. Add webhook signature verification and implement the real send-message API before enabling live messaging. Current outbound messages are stored in Supabase only.
+## Testing
 
-## Website chat
-
-Set `ANTHROPIC_API_KEY` to enable the restricted assistant. Without it, `/api/chat` returns the WhatsApp hand-off message. Requests are rate-limited, length-limited and stored in `chat_logs`. The assistant must not label an individual a scammer; “no flags found” is not proof of safety.
-
-## Data and launch readiness
-
-- Do not create fictional listings, agents, requests, reports, or scam flags. Add real inventory only after obtaining authorization and confirming availability.
-- Inspection photos and videos use signed uploads to the private Supabase bucket. Do not publish raw caretaker ID photos; avoid capturing identity documents, obtain lawful authority and consent where required, blur identifiers, and define access and deletion controls before launch.
-- Supabase credentials, actual listing details and photos, staffed towns, and payment and messaging provider credentials must be supplied and configured by the operator.
-- Turnstile variables are optional and have no effect until server-side token verification is configured.
-- The terms, privacy, refund and scam-database policy text in this project is **DRAFT**. A Kenyan lawyer must review it before launch.
-
-## Checks
+Run the local checks:
 
 ```powershell
-npm run typecheck
 npm run lint
+npm run typecheck
 npm test
 npm run build
 ```
 
+Run the end-to-end smoke tests separately:
+
+```powershell
+$env:DATABASE_URL = "your-test-database-url"
+$env:DIRECT_URL = "your-test-direct-url"
+npm run test:e2e
+```
+
+Use a dedicated test database, not production. The E2E command starts a local
+Next.js development server on port `3107`, then checks that the public home and
+scam-search pages render and that the public stats endpoint returns numeric
+counts. It does not create or modify records.
+
+The unit suite contains eight focused service tests covering report ownership
+and duplicate submission, report verdict/risk behavior, pending-flag
+deduplication and phone masking. These areas are tested because permission
+mistakes, duplicate reports/flags and incorrect public phone disclosure can
+expose users or publish misleading results. No code-coverage percentage is
+currently generated. The E2E smoke suite does not yet test staff sign-in or
+admin/agent workflows.
+
+GitHub Actions runs lint, typecheck, unit tests and build on pull requests. A
+push to `main` runs the E2E smoke tests; configure the GitHub Actions secrets
+`TEST_DATABASE_URL` and `TEST_DIRECT_URL` with a dedicated test project.
+
+## Known limitations
+
+- Verification requests currently simulate payment; the app does not collect
+  real payments.
+- WhatsApp intake accepts a WhatsApp-shaped payload but does not verify provider
+  signatures or send outbound WhatsApp messages.
+- Chat uses Anthropic only when `ANTHROPIC_API_KEY` is configured; without it,
+  the endpoint returns a built-in fallback.
+- Published scam flags are reports reviewed by administrators, not legal
+  findings. A missing result does not prove a phone number or listing is safe.
+- Terms, privacy, refund and scam-database policy text is draft and needs
+  appropriate legal review before production use.
+- Actual listings, staffed agent coverage, Supabase credentials and provider
+  configuration must be supplied by the operator.
+
 ## API
 
-The API contract is defined in [docs/API.md](./docs/API.md). Public impact numbers must be read from `GET /api/public/stats`; do not hardcode or invent them.
+The contract lists the implemented API route handlers and their current
+behavior: [docs/API.md](./docs/API.md).
 
-## Performance
+## Team
 
-See [PERFORMANCE.md](./PERFORMANCE.md) for the performance measures and Lighthouse instructions.
+Replace these placeholders with the actual contributors and their work. Do not
+attribute work until it has been confirmed.
+
+| Contributor | Role | Contributions / PRs |
+| --- | --- | --- |
+| `[Member 1]` | `[Role]` | `[Features, tests, or PR links]` |
+| `[Member 2]` | `[Role]` | `[Features, tests, or PR links]` |
+| `[Member 3]` | `[Role]` | `[Features, tests, or PR links]` |
