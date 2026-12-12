@@ -26,12 +26,16 @@ test("keeps successfully loaded listings available to the home page", async () =
   assert.deepEqual(result, { listings, unavailable: false });
 });
 
-test("returns the same fallback and logs safe error details when listings fail", async () => {
+test("returns the same fallback and logs only the final sanitized error line", async () => {
   const messages: string[] = [];
   const result = await loadHomeListings(
     async () => {
       throw Object.assign(
-        new Error("postgresql://db-user:secret-password@db.example.test/app"),
+        new Error(
+          "Discard this earlier line with earlier.private.example\n\n"
+          + "Could not connect to db.private.example:5432; password=secret-password; "
+          + "DATABASE_URL=postgresql://db-user:secret-password@db.private.example/app",
+        ),
         { code: "P1001" },
       );
     },
@@ -40,22 +44,23 @@ test("returns the same fallback and logs safe error details when listings fail",
 
   assert.deepEqual(result, { listings: [], unavailable: true });
   assert.deepEqual(messages, [
-    "Home page rental listing query failed (code P1001): database server is unreachable.",
+    "Home page rental listing query failed. code=P1001 reason=Could not connect to [redacted host]; "
+      + "password=[redacted]; DATABASE_URL=[redacted]",
   ]);
   assert.equal(messages.join(" ").includes("secret-password"), false);
-  assert.equal(messages.join(" ").includes("db.example.test"), false);
+  assert.equal(messages.join(" ").includes("private.example"), false);
 });
 
-test("uses a generic safe reason when an error has no recognized code", async () => {
+test("logs no Prisma code when an error does not have one", async () => {
   const messages: string[] = [];
   await loadHomeListings(
     async () => {
-      throw new Error("contains-sensitive-error-details");
+      throw new Error("first line\n\nfinal reason");
     },
     (message) => messages.push(message),
   );
 
   assert.deepEqual(messages, [
-    "Home page rental listing query failed (code UNKNOWN): operation failed.",
+    "Home page rental listing query failed. code=none reason=final reason",
   ]);
 });
