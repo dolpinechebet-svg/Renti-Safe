@@ -3,6 +3,7 @@ import Link from "next/link";
 import { RequestForm } from "@/components/request-form";
 import { towns } from "@/lib/content";
 import { listRentalListings } from "@/lib/db";
+import { loadHomeListings } from "@/lib/services/homeService";
 import { RentalCard } from "@/components/rental-card";
 
 export const metadata: Metadata = {
@@ -26,7 +27,7 @@ const structuredData = [
 ];
 
 export default async function HomePage() {
-  const listings = await listRentalListings();
+  const { listings, unavailable } = await loadHomeListings(() => listRentalListings());
   return <>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />
     <section className="wrap hero">
@@ -52,7 +53,7 @@ export default async function HomePage() {
     </section>
     <section className="section wrap" style={{ paddingTop: 0 }}>
       <div className="section-head"><h2>Homes for rent</h2><p className="muted">Search current listings in our major cities and university areas.</p></div>
-      {listings.length ? <div className="rental-grid">{listings.slice(0, 3).map((listing) => <RentalCard key={listing.id} listing={listing} />)}</div> : <p className="card">New rental listings will appear here as our team confirms current vacancies.</p>}
+      {unavailable ? <p className="card">Rental listings are temporarily unavailable. Please try again later.</p> : listings.length ? <div className="rental-grid">{listings.slice(0, 3).map((listing) => <RentalCard key={listing.id} listing={listing} />)}</div> : <p className="card">New rental listings will appear here as our team confirms current vacancies.</p>}
       <p style={{ marginTop: 18 }}><Link className="btn btn-outline" href="/rentals">See all homes</Link></p>
     </section>
     <section className="section wrap" style={{ paddingTop: 0 }}>
