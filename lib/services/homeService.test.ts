@@ -26,15 +26,36 @@ test("keeps successfully loaded listings available to the home page", async () =
   assert.deepEqual(result, { listings, unavailable: false });
 });
 
-test("returns an unavailable state and logs a safe message when listings fail", async () => {
+test("returns the same fallback and logs safe error details when listings fail", async () => {
   const messages: string[] = [];
   const result = await loadHomeListings(
     async () => {
-      throw new Error("database URL should not be logged");
+      throw Object.assign(
+        new Error("postgresql://db-user:secret-password@db.example.test/app"),
+        { code: "P1001" },
+      );
     },
     (message) => messages.push(message),
   );
 
   assert.deepEqual(result, { listings: [], unavailable: true });
-  assert.deepEqual(messages, ["Home page rental listing query failed."]);
+  assert.deepEqual(messages, [
+    "Home page rental listing query failed (code P1001): database server is unreachable.",
+  ]);
+  assert.equal(messages.join(" ").includes("secret-password"), false);
+  assert.equal(messages.join(" ").includes("db.example.test"), false);
+});
+
+test("uses a generic safe reason when an error has no recognized code", async () => {
+  const messages: string[] = [];
+  await loadHomeListings(
+    async () => {
+      throw new Error("contains-sensitive-error-details");
+    },
+    (message) => messages.push(message),
+  );
+
+  assert.deepEqual(messages, [
+    "Home page rental listing query failed (code UNKNOWN): operation failed.",
+  ]);
 });
