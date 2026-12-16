@@ -41,9 +41,9 @@ The repository includes [supabase/schema.sql](supabase/schema.sql), which create
 
 ## Apply the schema
 
-For a new Supabase database, apply [supabase/schema.sql](supabase/schema.sql) in the Supabase SQL Editor.
+For a new Supabase database, apply [supabase/schema.sql](supabase/schema.sql) in the Supabase SQL Editor. This repository has no `prisma/migrations` directory, so `npx prisma migrate deploy` currently has no migrations to apply and will not create the schema.
 
-Prisma is configured for the PostgreSQL datasource and defines the same application schema. To apply Prisma migrations during deployment or maintenance:
+Prisma is configured for the PostgreSQL datasource and defines the application schema. If reviewed Prisma migration files are added later, apply them during deployment or maintenance with:
 
 ```bash
 npx prisma generate
@@ -57,8 +57,9 @@ npx prisma migrate deploy
 3. In the Supabase SQL Editor, insert the UUID and name:
    ```sql
    insert into public.admin_users (auth_user_id, name)
-   values ('TO-FILL-AUTH-USER-UUID', 'RentiSafe Admin');
+   values ('<auth-user-uuid>', 'RentiSafe Admin');
    ```
+   Replace `<auth-user-uuid>` with the UUID of the Auth user you created.
 4. Sign in at `/login` with that Supabase Auth email and password.
 
 Do not place the administrator password in source control or documentation.
@@ -70,8 +71,9 @@ Do not place the administrator password in source control or documentation.
 3. Insert the agent profile. Either use the admin interface after an admin signs in, or insert directly in SQL:
    ```sql
    insert into public.agents (auth_user_id, name, phone, town, active)
-   values ('TO-FILL-AUTH-USER-UUID', 'TO FILL', 'TO FILL', 'TO FILL', true);
+   values ('<auth-user-uuid>', '<agent-name>', '<agent-phone>', '<agent-town>', true);
    ```
+   Replace each placeholder with the UUID and profile details for the agent.
 4. Sign in at `/login` with the agent's Supabase Auth email and password.
 5. Confirm the agent is active and assigned to the intended town.
 
@@ -79,11 +81,13 @@ Do not place the agent password in source control or documentation.
 
 ## Health check
 
-Use:
+There is no `app/api/health/route.ts` in this repository. The behavior of the requested deployed URL cannot be confirmed from the source. The implemented database-backed health-adjacent endpoint is:
 
 ```text
-GET https://renti-safe.vercel.app/api/health
+GET https://renti-safe.vercel.app/api/public/stats
 ```
+
+It returns application counts when PostgreSQL is configured; it is not a dedicated health endpoint.
 
 ## Redeploy
 
@@ -96,7 +100,7 @@ GET https://renti-safe.vercel.app/api/health
 
 - Open `https://renti-safe.vercel.app`.
 - Check public stats at `/api/public/stats`.
-- Check the health URL or replace it with the implemented health check.
+- Check `/api/public/stats` and confirm it returns numeric counts when PostgreSQL is configured. The repository does not implement a dedicated health route.
 - Test `/login` with a test staff account.
 - Confirm `/admin` is accessible only to an admin and `/agent` is accessible to an active agent.
 - Confirm a rental listing and public scam database load with configured PostgreSQL.
@@ -115,6 +119,8 @@ Confirm `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SESSION_SE
 Confirm `DATABASE_URL` and `DIRECT_URL` use the correct Supabase project and database password. Verify the schema was applied and that the database allows connections from Vercel.
 
 ### Prisma migration fails
+
+This repository currently includes no Prisma migrations. For a new database, apply `supabase/schema.sql` in the Supabase SQL Editor. Do not expect `prisma migrate deploy` to create the schema until migration files are added.
 
 ### Storage uploads fail
 

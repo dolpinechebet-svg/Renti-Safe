@@ -14,7 +14,7 @@ Rental seekers need a clearer way to find listed homes, arrange viewings, reques
 ## Live links
 
 - [Application](https://renti-safe.vercel.app)
-- [Health endpoint](https://renti-safe.vercel.app/api/health) - **TO FILL: route status has not been verified in this repository**
+- [Health endpoint](https://renti-safe.vercel.app/api/health) - This repository has no `/api/health` route; behavior of the deployed URL has not been verified.
 - [Public stats](https://renti-safe.vercel.app/api/public/stats)
 
 ## Features
@@ -68,10 +68,12 @@ flowchart LR
    ```bash
    npx prisma generate
    ```
-5. Apply the database migrations:
+5. Apply the database schema and run the Prisma migration command:
+   - On a new Supabase database, run [`supabase/schema.sql`](supabase/schema.sql) in the Supabase SQL Editor. This repository currently has no Prisma migration files.
    ```bash
    npx prisma migrate deploy
    ```
+   With no Prisma migrations present, `migrate deploy` does not create the schema.
 6. Start the development server:
    ```bash
    npm run dev
@@ -97,7 +99,7 @@ flowchart LR
 
 ## Demo account
 
-Use only an account provisioned for demonstration or testing. Open `/login`, enter the supplied staff email and password, and sign in. **TO FILL: demo account details and credentials are not stored in this repository; never add real passwords here.**
+The repository does not include demo-account credentials. Staff sign-in uses Supabase email/password authentication; an Auth user's UUID must be linked to an `admin_users` or `agents` row. Open `/login` with an account provisioned for your own test or demo environment. Do not put real passwords in source control or documentation.
 
 ## Testing
 
@@ -106,11 +108,11 @@ Use only an account provisioned for demonstration or testing. Open `/login`, ent
 
 ## Screenshots
 
-- [Home](/docs/screenshots/home.png) - **TO FILL: screenshot file not present**
-- [Scam database](/docs/screenshots/scam-database.png) - **TO FILL: screenshot file not present**
-- [Login](/docs/screenshots/login.png) - **TO FILL: screenshot file not present**
-- [Admin](/docs/screenshots/admin.png) - **TO FILL: screenshot file not present**
-- [Agent report](/docs/screenshots/agent-report.png) - **TO FILL: screenshot file not present**
+- Home: `docs/screenshots/home.png` (file is not present in this repository)
+- Scam database: `docs/screenshots/scam-database.png` (file is not present in this repository)
+- Login: `docs/screenshots/login.png` (file is not present in this repository)
+- Admin: `docs/screenshots/admin.png` (file is not present in this repository)
+- Agent report: `docs/screenshots/agent-report.png` (file is not present in this repository)
 
 ## Known limitations
 
