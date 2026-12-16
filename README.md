@@ -14,7 +14,7 @@ Rental seekers need a clearer way to find listed homes, arrange viewings, reques
 ## Live links
 
 - [Application](https://renti-safe.vercel.app)
-- [Health endpoint](https://renti-safe.vercel.app/api/health) - This repository has no `/api/health` route; behavior of the deployed URL has not been verified.
+- [Health endpoint](https://renti-safe.vercel.app/api/health) - implemented; currently reports a failure because the production database connection is being configured.
 - [Public stats](https://renti-safe.vercel.app/api/public/stats)
 
 ## Features
